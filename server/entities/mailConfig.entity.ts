@@ -74,17 +74,20 @@ export class MailConfig {
   @Column({ name: 'post_url', type: 'text', default: '' })
   postUrl!: string
 
+  /** Built-in payload schema the Mail page's selector last picked: an email-poster preset id (or legacy 'powerautomate'). Only a fallback once post_field_map is set. */
   @Column({ name: 'post_schema', type: 'text', default: 'smtogo' })
-  postSchema!: string // 'smtogo' | 'powerautomate'
+  postSchema!: string
 
   @Column({ name: 'post_auth_token', type: 'text', default: '' })
   postAuthToken!: string
 
   /**
-   * email-poster FieldMap as JSON (logical field → downstream key), edited by the
-   * visual interface editor. When empty, the effective map is derived from
-   * `post_schema` for backward compatibility ('powerautomate' → custom_example
-   * preset, otherwise smtogo). Once non-empty, this column is authoritative.
+   * email-poster FieldMap as JSON (logical field → downstream key) — the
+   * resolved map of whichever built-in schema the selector picked, so the wire
+   * shape stays pinned even if a later email-poster renames its preset ids.
+   * When empty, the effective map is the one `post_schema` names (see
+   * `postSchemaFieldMap` in shared/lib/postSchema.ts: legacy 'powerautomate'
+   * → Send Email (Simple), otherwise smtogo). Once non-empty, authoritative.
    */
   @Column({ name: 'post_field_map', type: 'text', default: '' })
   postFieldMap!: string

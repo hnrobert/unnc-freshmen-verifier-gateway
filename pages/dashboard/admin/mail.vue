@@ -1,6 +1,16 @@
 <script setup lang="ts">
-import { PRESETS, type FieldMap } from 'email-poster/pure'
+import type { FieldMap } from 'email-poster/pure'
+import { DEFAULT_SCHEMAS } from 'email-poster/vue'
+import { postSchemaFieldMap } from '#shared/lib/postSchema'
 definePageMeta({ layout: 'dashboard', middleware: ['auth', 'superadmin'] })
+
+/**
+ * Built-in payload schemas offered by the selector: email-poster's own
+ * `DEFAULT_SCHEMAS` (SMToGo / Resend-like / Email Poster · Send Email Simple
+ * & Full) minus 'blank' — an empty map has no `to`/`subject`, so it can never
+ * send. Each id is the preset key, so it doubles as a `postSchema` value.
+ */
+const POST_SCHEMAS = DEFAULT_SCHEMAS.filter((s) => s.id !== 'blank')
 
 interface MailConfigView {
   provider: string
@@ -64,9 +74,8 @@ const mailTesting = ref(false)
 const testRecipient = ref(authUser.value?.email ?? '')
 /**
  * Effective FieldMap for the POST webhook: the stored JSON when present, else
- * migrated from the legacy `postSchema` ('powerautomate' → custom_example, else
- * smtogo). Read-only — the editor is no longer embedded, so this only decides
- * whether the sender-email field applies (a `from` key in the map).
+ * the map the legacy `postSchema` id names (same resolution as the server's
+ * send path — 'powerautomate' → Send Email (Simple), otherwise smtogo).
  */
 const fieldMap = computed<FieldMap>(() => {
   const raw = mail.value.postFieldMap.trim()
@@ -74,11 +83,30 @@ const fieldMap = computed<FieldMap>(() => {
     try {
       return JSON.parse(raw) as FieldMap
     } catch {
-      // fall through to legacy migration
+      // fall through to the postSchema fallback
     }
   }
-  return mail.value.postSchema === 'powerautomate' ? PRESETS.custom_example : PRESETS.smtogo
+  return postSchemaFieldMap(mail.value.postSchema)
 })
+/**
+ * Selector state: the built-in schema the effective map matches exactly, or ''
+ * for a custom map nothing matches. Picking one stores that schema's resolved
+ * FieldMap in `postFieldMap` (the authoritative column) and its id in
+ * `postSchema`, so a later email-poster renaming its presets can never change
+ * what an already-configured webhook receives.
+ */
+const postSchemaId = computed({
+  get: () =>
+    POST_SCHEMAS.find((s) => JSON.stringify(s.fields) === JSON.stringify(fieldMap.value))?.id ?? '',
+  set: (id: string) => {
+    const schema = POST_SCHEMAS.find((s) => s.id === id)
+    if (!schema) return
+    mail.value.postSchema = schema.id
+    mail.value.postFieldMap = JSON.stringify(schema.fields)
+  },
+})
+/** The downstream JSON keys of the effective map, e.g. `{ from, to, subject, html }`. */
+const fieldMapShape = computed(() => '{ ' + Object.values(fieldMap.value).join(', ') + ' }')
 /** The webhook payload includes a `from` key (smtogo-like) — sender email applies. */
 const needsFrom = computed(() => !!fieldMap.value.from)
 const mailDirty = computed(
@@ -143,8 +171,8 @@ async function onSendTest() {
         <CardHeader>
           <CardTitle class="text-base">Outgoing mail</CardTitle>
           <CardDescription>
-            Site-wide mail configuration. Choose SMTP (direct) or POST (webhook to a smtogo / Custom
-            Example endpoint).
+            Site-wide mail configuration. Choose SMTP (direct) or POST (webhook to a SMToGo,
+            Resend-like or Email Poster / Power Automate endpoint).
           </CardDescription>
         </CardHeader>
         <CardContent class="space-y-4">
@@ -271,6 +299,23 @@ async function onSendTest() {
                 autocomplete="new-password"
                 :disabled="mailSaving"
               />
+            </div>
+            <!-- Payload schema: email-poster's built-in presets. Picking one writes the resolved
+                 FieldMap to postFieldMap, so the wire shape stays pinned across preset renames. -->
+            <div class="flex flex-col gap-2">
+              <Label for="mail-post-schema">Payload schema</Label>
+              <select
+                id="mail-post-schema"
+                v-model="postSchemaId"
+                class="border-input dark:bg-input/30 flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+                :disabled="mailSaving"
+              >
+                <option v-if="!postSchemaId" value="" disabled>Custom field map</option>
+                <option v-for="schema in POST_SCHEMAS" :key="schema.id" :value="schema.id">
+                  {{ schema.name }}
+                </option>
+              </select>
+              <p class="text-muted-foreground text-xs">Webhook JSON keys: {{ fieldMapShape }}</p>
             </div>
           </template>
 
