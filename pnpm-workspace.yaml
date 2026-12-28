@@ -5,7 +5,7 @@ allowBuilds:
   tesseract.js: true
   vue-demi: true
 minimumReleaseAgeExclude:
-  - email-poster@0.3.7
+  - email-poster@0.3.10
   # own package, published minutes ago — exempt all versions from the cooldown
   - vue-guarded-save
 # Force the transitive `ini` (rc <- prebuild-install <- better-sqlite3) off the

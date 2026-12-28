@@ -267,8 +267,13 @@ an `<a>` (invite) or `<strong>` (reminder) by the endpoint.
 `server/utils/mail.ts` — `sendMailWithConfig` branches on provider:
 
 - **SMTP** — nodemailer createTransport (host, port, SSL/STARTTLS, auth).
-- **POST webhook** — HTTP POST with schema-specific payload (smtogo or
-  custom_example), bearer token auth.
+- **POST webhook** — email-poster `EmailPoster` with the payload schema picked in
+  the admin Mail page: any of the library's built-in presets (SMToGo,
+  Resend-like, Email Poster · Send Email Simple / Full). The selected schema's
+  resolved field map is stored in `post_field_map` (authoritative — a later
+  email-poster preset rename can't change what a configured webhook receives);
+  `post_schema` is only the fallback id, resolved by `shared/lib/postSchema.ts`
+  (legacy `powerautomate` included). Bearer token auth.
 
 ### Disclaimer hiding
 

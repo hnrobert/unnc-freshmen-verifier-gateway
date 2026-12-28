@@ -1,5 +1,6 @@
 import { saveMailConfig, mailConfigToClient, type MailConfigInput } from '#server/utils/mail'
 import { FieldMapSchema } from 'email-poster'
+import { isPostSchemaId } from '#shared/lib/postSchema'
 
 const clampInt = (v: unknown, fallback: number, min = 1, max = 65535): number => {
   const n = Number(v)
@@ -8,7 +9,6 @@ const clampInt = (v: unknown, fallback: number, min = 1, max = 65535): number =>
 }
 
 const PROVIDERS = ['smtp', 'post'] as const
-const SCHEMAS = ['smtogo', 'powerautomate'] as const
 
 export default defineEventHandler(async (event) => {
   requireSuperAdmin(event)
@@ -58,9 +58,11 @@ export default defineEventHandler(async (event) => {
     maxLenSubject: clampInt(body?.maxLenSubject, 255, 1, 10000),
     maxLenBody: clampInt(body?.maxLenBody, 50000, 1, 1_000_000),
     postUrl: typeof body?.postUrl === 'string' ? body.postUrl.trim() : '',
+    // postSchema: the built-in schema the selector last picked (any email-poster
+    // preset / alias, or the legacy 'powerautomate'); only a fallback for an
+    // empty postFieldMap. Unknown ids reset to the smtogo default.
     postSchema:
-      typeof body?.postSchema === 'string' &&
-      (SCHEMAS as readonly string[]).includes(body.postSchema)
+      typeof body?.postSchema === 'string' && isPostSchemaId(body.postSchema)
         ? body.postSchema
         : 'smtogo',
     postFieldMap,

@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import nodemailer from 'nodemailer'
-import { EmailPoster, PRESETS, type FieldMap } from 'email-poster'
+import { EmailPoster, type FieldMap } from 'email-poster'
 import { AppDataSource } from './database'
 import { MailConfig } from '#server/entities/mailConfig.entity'
+import { postSchemaFieldMap } from '#shared/lib/postSchema'
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
@@ -121,10 +122,10 @@ function validate(c: MailConfig, input: SendMailInput): void {
 
 /**
  * Resolve the effective email-poster FieldMap for a config. The stored
- * `post_field_map` JSON is authoritative when present; otherwise migrate from
- * the legacy `post_schema` discriminator ('powerautomate' → custom_example,
- * i.e. {email, subject, content}; otherwise smtogo's {from, to, subject, html}).
- * Malformed JSON falls back to the migration path so a corrupt row never blocks
+ * `post_field_map` JSON is authoritative when present; otherwise fall back to
+ * the map its `post_schema` id names (legacy 'powerautomate' and deprecated
+ * preset aliases included — see `postSchemaFieldMap`), smtogo when unknown.
+ * Malformed JSON falls back to the same path so a corrupt row never blocks
  * sending.
  */
 function resolveFieldMapFromConfig(c: MailConfig): FieldMap {
@@ -133,10 +134,10 @@ function resolveFieldMapFromConfig(c: MailConfig): FieldMap {
     try {
       return JSON.parse(raw) as FieldMap
     } catch {
-      // fall through to legacy migration
+      // fall through to the post_schema fallback
     }
   }
-  return c.postSchema === 'powerautomate' ? PRESETS.custom_example : PRESETS.smtogo
+  return postSchemaFieldMap(c.postSchema)
 }
 
 /**
