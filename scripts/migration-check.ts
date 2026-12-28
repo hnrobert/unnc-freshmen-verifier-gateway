@@ -77,7 +77,7 @@ const main = (): void => {
 
   // Every staged entity file must be comments-only for the edit to skip this check.
   const schemaChanged = entityLines.some(
-    ([status, oldPath, newPath]) => !isCommentOnly(status, oldPath, newPath ?? oldPath),
+    ([status = '', oldPath = '', newPath]) => !isCommentOnly(status, oldPath, newPath ?? oldPath),
   )
   if (!schemaChanged) {
     console.log('Entity changes are comments/whitespace only — no migration required.')
